@@ -13,14 +13,33 @@ import time
 from pathlib import Path
 
 
+def _setup_console() -> None:
+    """Консоль Windows (cp1252/cp866) не умеет кириллицу и казахские буквы — выводим в UTF-8."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetConsoleOutputCP(65001)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _print(*a):
+    if sys.stdout is None:
+        return
     try:
         print(*a, flush=True)
     except UnicodeEncodeError:
-        print(*(str(x).encode("utf-8", "replace").decode("ascii", "replace") for x in a), flush=True)
+        print(*(str(x).encode("ascii", "replace").decode("ascii") for x in a), flush=True)
 
 
 def run(argv: list[str]) -> int:
+    _setup_console()
     ap = argparse.ArgumentParser(prog="ПриложенияКИску", description="Формирование приложений к процессуальным документам")
     ap.add_argument("--project")
     ap.add_argument("--main")
