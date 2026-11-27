@@ -481,7 +481,8 @@ class MainWindow(QMainWindow):
                          self.project["settings"].get("ocr_mode", "fast"), self.project.get("parties") or None,
                          self.project.get("passwords", []), self.cache, existing=self.project.get("files"),
                          temp_root=P.service_dir_for(Path(self.project["_path"])) / "распаковка", workers=cfg_workers,
-                         skip_media=self.project["settings"].get("skip_media", False))
+                         skip_media=self.project["settings"].get("skip_media", False),
+                         check_signatures=self.project["settings"].get("signature_check", False))
         iw.stats.connect(self.pages[1].on_stats)
         iw.big.connect(self.pages[1].on_big)
         iw.done.connect(self._on_index_done)

@@ -52,9 +52,10 @@ class IndexWorker(QThread):
     big = Signal(str)
 
     def __init__(self, sources, main_doc, output_dir, extra, mode, parties, passwords, cache, existing=None, temp_root=None, workers=None,
-                 skip_media=False):
+                 skip_media=False, check_signatures=False):
         super().__init__()
         self.skip_media = skip_media
+        self.check_signatures = check_signatures
         self.a = (sources, main_doc, output_dir, extra, mode, parties, passwords, cache, existing, temp_root, workers)
         self.cancel_event = threading.Event()
         self.pause_event = threading.Event()
@@ -72,7 +73,8 @@ class IndexWorker(QThread):
                 log.info("Пропущено: %s — %s", s["path"], s["reason"])
             res = index_files(files, cache, mode=mode, parties=parties, passwords=passwords,
                               progress=lambda st, msg: self.stats.emit(st, msg), cancel=self.cancel_event,
-                              pause=self.pause_event, temp_root=temp_root, existing=existing, workers=workers)
+                              pause=self.pause_event, temp_root=temp_root, existing=existing, workers=workers,
+                              check_signatures=self.check_signatures)
             self.done.emit(res, skipped)
         except Cancelled:
             self.failed.emit("Индексация отменена")

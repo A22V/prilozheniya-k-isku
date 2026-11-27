@@ -216,10 +216,17 @@ def _pool_init():
     os.environ["OMP_THREAD_LIMIT"] = "1"
 
 
-def summarize(entry: dict, res: dict, parties: list[dict] | None) -> dict:
+def summarize(entry: dict, res: dict, parties: list[dict] | None, check_signatures: bool = False) -> dict:
     """Запись о файле для проекта (без полного текста — он в кэше)."""
     req = file_requisites(res, entry["name"], os.path.basename(os.path.dirname(entry["path"])), parties)
     integ = page_integrity(res)
+    if check_signatures and res.get("kind") == "pdf" and res.get("page_count", 0) >= 2 and \
+            (res.get("meta", {}).get("kind_detail") in ("scan", "mixed")):
+        from .requisites import unsigned_pages
+        miss = unsigned_pages(Path(entry["path"]), "pdf", res["page_count"])
+        if miss:
+            integ.append({"code": "unsigned", "level": "yellow",
+                          "text": f"Листы без подписи/визы внизу: {', '.join(map(str, miss[:20]))} (проверьте)"})
     segs = find_segments(res, parties) if res.get("kind") == "pdf" and res.get("page_count", 0) >= 2 else []
     meta = res.get("meta", {})
     warnings = list(res.get("warnings", [])) + integ
@@ -245,7 +252,7 @@ def summarize(entry: dict, res: dict, parties: list[dict] | None) -> dict:
 def index_files(entries: list[dict], cache: Cache, mode: str = "fast", workers: int | None = None,
                 parties: list[dict] | None = None, passwords: list[str] | None = None, timeout: int = 120,
                 progress=None, cancel: threading.Event | None = None, pause: threading.Event | None = None,
-                temp_root: Path | None = None, existing: dict | None = None) -> dict:
+                temp_root: Path | None = None, existing: dict | None = None, check_signatures: bool = False) -> dict:
     """Индексация: возвращает {hash: запись файла}. Дубликаты по хэшу сводятся в одну запись с несколькими путями."""
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
     out: dict[str, dict] = {}
@@ -267,7 +274,7 @@ def index_files(entries: list[dict], cache: Cache, mode: str = "fast", workers: 
     def finish(entry: dict, h: str, res: dict, from_cache: bool):
         rec = out.get(h)
         if rec is None:
-            s = summarize(entry, res, parties)
+            s = summarize(entry, res, parties, check_signatures)
             rec = {"hash": h, "paths": [], "rels": [], "name": entry["name"], "size": entry["size"], "mtime": entry["mtime"],
                    "status": "ok", **s, "parent": entry.get("parent", ""), "level": entry.get("level", 0)}
             out[h] = rec

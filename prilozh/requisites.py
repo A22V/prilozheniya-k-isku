@@ -331,13 +331,13 @@ def unsigned_pages(path, kind: str, n_pages: int, max_pages: int = 60) -> list[i
     except Exception:  # noqa: BLE001
         return out
     for i in range(min(n_pages, max_pages)):
-        img = page_image(path, kind, i, dpi=40)
+        img = page_image(path, kind, i, dpi=60)
         if img is None:
             continue
         g = np.asarray(img.convert("L"), dtype="float32")
-        h = g.shape[0]
-        bottom = g[int(h * 0.72):int(h * 0.97), :]
-        ink = (bottom < 110).mean()
-        if ink < 0.0025:
+        h, w = g.shape
+        band = g[int(h * 0.62):int(h * 0.93), int(w * 0.08):int(w * 0.95)]
+        ink = (band < 150).mean()
+        if ink < 0.0006:
             out.append(i + 1)
     return out

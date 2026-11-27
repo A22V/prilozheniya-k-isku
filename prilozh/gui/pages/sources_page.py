@@ -131,6 +131,10 @@ class SourcesPage(QWidget):
         self.ed_pw.setEchoMode(QLineEdit.PasswordEchoOnEdit)
         self.ed_pw.editingFinished.connect(self._pw_changed)
         l3.addWidget(self.ed_pw, 3, 1, 1, 2)
+        from PySide6.QtWidgets import QCheckBox
+        self.chk_sig = QCheckBox(tr("Проверять подпись или визу на каждом листе сканов"))
+        self.chk_sig.toggled.connect(self._sig_changed)
+        l3.addWidget(self.chk_sig, 4, 0, 1, 3)
         grid.addWidget(g3, 1, 0)
 
         # стороны
@@ -186,6 +190,7 @@ class SourcesPage(QWidget):
         self.ed_name.setText(p.get("name", ""))
         self.cmb_ocr.setCurrentIndex(0 if p["settings"].get("ocr_mode", "fast") == "fast" else 1)
         self.ed_pw.setText(", ".join(p.get("passwords", [])))
+        self.chk_sig.setChecked(bool(p["settings"].get("signature_check")))
         self._fill_parties()
         self.lbl_check.setText(tr(self.mw.validate_sources()) if (md or p.get("sources")) else "")
         self._loading = False
@@ -320,6 +325,12 @@ class SourcesPage(QWidget):
         if self._loading:
             return
         self.mw.project["settings"]["ocr_mode"] = self.cmb_ocr.currentData()
+        self.mw.mark_dirty()
+
+    def _sig_changed(self, v):
+        if self._loading:
+            return
+        self.mw.project["settings"]["signature_check"] = bool(v)
         self.mw.mark_dirty()
 
     def _pw_changed(self):
