@@ -150,7 +150,7 @@ def selftest() -> int:
     ImageDraw.Draw(img).text((40, 60), "ДОГОВОР ЗАЙМА № 45-12/24", fill=0, font=font)
     ImageDraw.Draw(img).text((40, 160), "Төлем тапсырмасы қазан", fill=0, font=font)
     r = ocr.ocr_image(img, try_hard=False)
-    _print("OCR:", r.text.replace("\n", " | "), "| качество:", round(r.quality, 2))
+    _print("OCR:", r.text.replace("\n", " | "), "| качество:", round(r.quality, 2), ("| ошибка: " + r.error) if r.error else "")
     if "ДОГОВОР" not in r.text.upper() or "45-12/24" not in r.text:
         _print("ОШИБКА: распознавание кириллицы не работает")
         ok = False

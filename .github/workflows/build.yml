@@ -58,6 +58,7 @@ jobs:
           Copy-Item "$t\*.exe" "$d\tesseract\"
           Copy-Item "$t\*.dll" "$d\tesseract\"
           foreach ($l in @("rus", "kaz", "eng", "osd")) { Copy-Item "$t\tessdata\$l.traineddata" "$d\tesseract\tessdata\" }
+          if (Test-Path "$t\tessdata\configs") { Copy-Item -Recurse "$t\tessdata\configs" "$d\tesseract\tessdata\configs" }
           Copy-Item -Recurse "config" "$d\config"
           Copy-Item -Recurse "locale" "$d\locale"
           Copy-Item "LICENSES.txt" "$d\"

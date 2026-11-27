@@ -203,7 +203,8 @@ def _run_tsv(img: Image.Image, psm: int = 3, timeout: int = 120) -> list[dict]:
         _LANGS_CACHE = available_langs()
     buf = io.BytesIO()
     img.save(buf, format="PNG")
-    args = [cmd, "stdin", "stdout", "-l", _LANGS_CACHE, "--psm", str(psm), "-c", "preserve_interword_spaces=1", "tsv"]
+    args = [cmd, "stdin", "stdout", "-l", _LANGS_CACHE, "--psm", str(psm), "-c", "preserve_interword_spaces=1",
+            "-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"]
     p = subprocess.run(args, input=buf.getvalue(), capture_output=True, timeout=timeout, env=_env(tessdata),
                        creationflags=_NOWINDOW)
     out = p.stdout.decode("utf-8", errors="replace")
