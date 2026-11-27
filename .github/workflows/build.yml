@@ -3,6 +3,7 @@ name: Windows build
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "LICENSES.txt"]
   workflow_dispatch:
 
 permissions:
@@ -102,11 +103,6 @@ jobs:
                       z.write(p, p.relative_to(d.parent).as_posix())
           print(out, out.stat().st_size // 1048576, "MB")
           PY
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PrilozheniyaKIsku-windows-x64
-          path: dist/PrilozheniyaKIsku-windows-x64.zip
 
       - name: Publish release "windows-latest"
         uses: softprops/action-gh-release@v2
