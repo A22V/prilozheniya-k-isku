@@ -71,6 +71,11 @@ jobs:
           $d = "dist\ПриложенияКИску"
           & "$d\ПриложенияКИску-консоль.exe" --selftest
           if ($LASTEXITCODE -ne 0) { throw "selftest failed" }
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $p = Start-Process -FilePath "$d\ПриложенияКИску.exe" -ArgumentList "--gui-selftest" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$d\logs\gui_selftest.log" -ErrorAction SilentlyContinue; throw "GUI selftest failed: $($p.ExitCode)" }
+          Write-Host "GUI selftest OK"
+          Remove-Item Env:\QT_QPA_PLATFORM
           python tools/make_testset.py "$env:RUNNER_TEMP\case"
           & "$d\ПриложенияКИску-консоль.exe" --main "$env:RUNNER_TEMP\case\Иск.docx" --folder "$env:RUNNER_TEMP\case\Материалы" --out "$env:RUNNER_TEMP\out" --build --accept-proposed
           if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }
