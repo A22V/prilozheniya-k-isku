@@ -69,6 +69,7 @@ jobs:
         run: |
           $d = "dist\ПриложенияКИску"
           & "$d\ПриложенияКИску-консоль.exe" --selftest
+          if ($LASTEXITCODE -ne 0) { throw "selftest failed" }
           python tools/make_testset.py "$env:RUNNER_TEMP\case"
           & "$d\ПриложенияКИску-консоль.exe" --main "$env:RUNNER_TEMP\case\Иск.docx" --folder "$env:RUNNER_TEMP\case\Материалы" --out "$env:RUNNER_TEMP\out" --build --accept-proposed
           if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }

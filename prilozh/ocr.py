@@ -26,11 +26,54 @@ def tesseract_cmd() -> tuple[str, str | None]:
     exe = "tesseract.exe" if IS_WIN else "tesseract"
     bundled = resource("tesseract", exe)
     if bundled.exists():
-        _TESS = (str(bundled), str(resource("tesseract", "tessdata")))
+        _TESS = (str(bundled), ascii_tessdata(str(resource("tesseract", "tessdata"))))
     else:
         found = shutil.which("tesseract")
         _TESS = (found or "", None)
     return _TESS
+
+
+def _is_ascii(p: str) -> bool:
+    try:
+        p.encode("ascii")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def ascii_tessdata(path: str) -> str:
+    """Tesseract на Windows не открывает языковые файлы по пути с кириллицей (папка «ПриложенияКИску»,
+    рабочий стол пользователя «Александр»…). Даём ему путь только из латиницы: короткое имя 8.3 или копию
+    языковых данных в общей папке C:\\ProgramData (один раз)."""
+    if not IS_WIN or _is_ascii(path):
+        return path
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(1024)
+        n = ctypes.windll.kernel32.GetShortPathNameW(path, buf, 1024)
+        if n and _is_ascii(buf.value) and os.path.isdir(buf.value):
+            return buf.value
+    except Exception:  # noqa: BLE001
+        pass
+    import shutil as _sh
+    src = Path(path)
+    for base in (os.environ.get("PROGRAMDATA"), os.environ.get("PUBLIC"), os.environ.get("SystemDrive", "C:") + "\\",
+                 os.environ.get("TEMP"), os.environ.get("TMP")):
+        if not base or not _is_ascii(base):
+            continue
+        dst = Path(base) / "PrilozheniyaKIsku" / "tessdata"
+        try:
+            dst.mkdir(parents=True, exist_ok=True)
+            for f in src.glob("*.traineddata"):
+                t = dst / f.name
+                if not t.exists() or t.stat().st_size != f.stat().st_size:
+                    tmp = t.with_suffix(".tmp")
+                    _sh.copyfile(f, tmp)
+                    os.replace(tmp, t)
+            return str(dst)
+        except OSError:
+            continue
+    return path
 
 
 def available() -> bool:

@@ -58,11 +58,7 @@ def run(argv: list[str]) -> int:
     from .docreader import read_main_document
     from .indexer import Cache, full_sha256, index_files, scan_sources
     if a.selftest:
-        from . import ocr
-        _print("Tesseract:", ocr.is_available_message())
-        import pymupdf
-        _print("PyMuPDF:", pymupdf.VersionBind)
-        return 0
+        return selftest()
     t0 = time.time()
     if a.project:
         proj = P.load(Path(a.project))
@@ -131,6 +127,35 @@ def run(argv: list[str]) -> int:
         Path(a.json).write_text(json.dumps({"stats": stats, "warnings": ws, "build": str(result["dir"]) if result else None},
                                            ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
+
+
+def selftest() -> int:
+    """Проверка собранной программы: Tesseract и языки rus+kaz+eng, распознавание кириллицы, PDF, шрифты."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    from . import ocr
+    from .paths import resource
+    import pymupdf
+    ok = True
+    _print("PyMuPDF:", pymupdf.VersionBind)
+    cmd, tessdata = ocr.tesseract_cmd()
+    langs = ocr.available_langs()
+    _print("Tesseract:", cmd or "не найден", "| tessdata:", tessdata, "| языки:", langs)
+    for need in ("rus", "kaz", "eng"):
+        if need not in langs.split("+"):
+            _print("ОШИБКА: нет языка", need)
+            ok = False
+    font = ImageFont.truetype(str(resource("assets", "fonts", "LiberationSerif-Regular.ttf")), 48)
+    img = Image.new("L", (1400, 300), 255)
+    ImageDraw.Draw(img).text((40, 60), "ДОГОВОР ЗАЙМА № 45-12/24", fill=0, font=font)
+    ImageDraw.Draw(img).text((40, 160), "Төлем тапсырмасы қазан", fill=0, font=font)
+    r = ocr.ocr_image(img, try_hard=False)
+    _print("OCR:", r.text.replace("\n", " | "), "| качество:", round(r.quality, 2))
+    if "ДОГОВОР" not in r.text.upper() or "45-12/24" not in r.text:
+        _print("ОШИБКА: распознавание кириллицы не работает")
+        ok = False
+    _print("Самопроверка:", "успешно" if ok else "ЕСТЬ ОШИБКИ")
+    return 0 if ok else 2
 
 
 def main() -> int:
