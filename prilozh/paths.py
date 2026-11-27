@@ -143,8 +143,8 @@ def long_name(path: str) -> str:
 
 def is_inside(child: Path, parent: Path) -> bool:
     try:
-        c = Path(os.path.abspath(child))
-        p = Path(os.path.abspath(parent))
+        c = Path(os.path.abspath(disp(child)))
+        p = Path(os.path.abspath(disp(parent)))
         if IS_WIN:
             return str(c).lower() == str(p).lower() or str(c).lower().startswith(str(p).lower().rstrip("\\") + "\\")
         return c == p or p in c.parents
