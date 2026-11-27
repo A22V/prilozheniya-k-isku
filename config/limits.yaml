@@ -1,0 +1,19 @@
+# Профили лимитов размера (раздел 8.4). Значения в мегабайтах; 0 — без ограничения.
+default: Судебный кабинет
+profiles:
+  Судебный кабинет:
+    max_file_mb: 20
+    max_archive_mb: 20
+    max_files: 0
+    formats: [pdf, jpg, jpeg, png, doc, docx, xls, xlsx, zip, mp4, mp3, cms, sig, p7s, txt, rtf]
+    note: Лимит 20 МБ на один загружаемый файл (по данным пользователя). Уточняйте при изменении правил портала.
+  Электронная почта (25 МБ):
+    max_file_mb: 25
+    max_archive_mb: 25
+    max_files: 0
+    formats: []
+  Без лимита:
+    max_file_mb: 0
+    max_archive_mb: 0
+    max_files: 0
+    formats: []

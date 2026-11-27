@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+/settings/
+/cache/
+/temp/
+/logs/
+/dist/
+/build/work/
+/testset/
+.pytest_cache/
+*.приложения.json
+*_служебное/

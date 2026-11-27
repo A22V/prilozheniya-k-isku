@@ -1,0 +1,38 @@
+«Приложения к иску» — сторонние компоненты и лицензии
+=====================================================
+
+Программа работает полностью офлайн. Все компоненты входят в состав сборки.
+
+Компонент                    Лицензия                 Назначение
+---------------------------  -----------------------  --------------------------------------------
+Python 3.12                  PSF License              среда выполнения
+Qt 6 / PySide6               LGPL v3                  интерфейс (библиотеки Qt подключаются динамически)
+MuPDF / PyMuPDF              GNU AGPL v3              чтение, отрисовка, склейка, сжатие PDF *
+pikepdf / QPDF               MPL 2.0 / Apache 2.0     низкоуровневая работа с PDF
+Tesseract OCR 5              Apache 2.0               офлайн-распознавание текста
+tessdata (rus, kaz, eng, osd) Apache 2.0              языковые модели распознавания
+Pillow                       MIT-CMU (HPND)           изображения
+pillow-heif / libheif        BSD-3 / LGPL v3          фото HEIC с iPhone
+OpenCV                       Apache 2.0               поворот, перспектива, края листа
+NumPy                        BSD-3                    вычисления
+img2pdf                      LGPL v3                  изображения → PDF
+python-docx, lxml            MIT, BSD-3               Word: чтение, опись, перечень
+openpyxl, xlrd               MIT, BSD-3               Excel
+extract-msg, olefile         GPL v3, BSD-2            письма Outlook .msg
+striprtf                     BSD-3                    RTF
+py7zr                        LGPL v2.1+               архивы 7z
+pyzipper                     MIT                      ZIP с шифрованием AES-256
+RapidFuzz                    MIT                      нечёткое сравнение номеров
+PyYAML                       MIT                      файлы настроек
+pywin32                      PSF                      конвертация через MS Office (COM)
+Шрифты Liberation            SIL OFL 1.1              опись и отчёт (кириллица, казахские буквы)
+
+* PyMuPDF распространяется под AGPL v3. Программа предназначена для внутреннего использования юристом.
+  При передаче программы третьим лицам исходный код должен быть доступен на условиях AGPL
+  (исходный код хранится в репозитории GitHub), либо требуется коммерческая лицензия Artifex.
+
+Тексты лицензий:
+  Apache 2.0  https://www.apache.org/licenses/LICENSE-2.0
+  LGPL v3     https://www.gnu.org/licenses/lgpl-3.0.html
+  AGPL v3     https://www.gnu.org/licenses/agpl-3.0.html
+  SIL OFL 1.1 assets/fonts/LICENSE-Liberation.txt

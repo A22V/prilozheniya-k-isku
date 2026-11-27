@@ -1,0 +1,113 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller==6.16.0 pytest
+
+      - name: Install Tesseract 5 and language data (rus, kaz, eng, osd)
+        run: |
+          choco install tesseract -y --no-progress
+          $t = "C:\Program Files\Tesseract-OCR"
+          New-Item -ItemType Directory -Force -Path "$t\tessdata" | Out-Null
+          foreach ($l in @("rus", "kaz", "eng", "osd")) {
+            Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata/raw/main/$l.traineddata" -OutFile "$t\tessdata\$l.traineddata"
+          }
+          echo "$t" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & "$t\tesseract.exe" --version
+          & "$t\tesseract.exe" --list-langs
+
+      - name: Tests (sections 4.3, 13, 15 of the spec)
+        run: python -m pytest -q
+
+      - name: User manual (PDF)
+        run: python tools/make_manual.py "Инструкция_пользователя.pdf"
+
+      - name: Build portable folder (PyInstaller onedir)
+        run: pyinstaller --noconfirm --clean --distpath dist --workpath build/work build/prilozh.spec
+
+      - name: Assemble package
+        run: |
+          $d = "dist\ПриложенияКИску"
+          New-Item -ItemType Directory -Force -Path "$d\tesseract\tessdata" | Out-Null
+          $t = "C:\Program Files\Tesseract-OCR"
+          Copy-Item "$t\*.exe" "$d\tesseract\"
+          Copy-Item "$t\*.dll" "$d\tesseract\"
+          foreach ($l in @("rus", "kaz", "eng", "osd")) { Copy-Item "$t\tessdata\$l.traineddata" "$d\tesseract\tessdata\" }
+          Copy-Item -Recurse "config" "$d\config"
+          Copy-Item -Recurse "locale" "$d\locale"
+          Copy-Item "LICENSES.txt" "$d\"
+          Copy-Item "Инструкция_пользователя.pdf" "$d\"
+          Copy-Item "README.md" "$d\README.txt"
+          New-Item -ItemType Directory -Force -Path "$d\settings" | Out-Null
+
+      - name: Smoke test of the frozen program (console, no network needed)
+        run: |
+          $d = "dist\ПриложенияКИску"
+          & "$d\ПриложенияКИску-консоль.exe" --selftest
+          python tools/make_testset.py "$env:RUNNER_TEMP\case"
+          & "$d\ПриложенияКИску-консоль.exe" --main "$env:RUNNER_TEMP\case\Иск.docx" --folder "$env:RUNNER_TEMP\case\Материалы" --out "$env:RUNNER_TEMP\out" --build --accept-proposed
+          if ($LASTEXITCODE -ne 0) { throw "smoke test failed" }
+          Get-ChildItem "$env:RUNNER_TEMP\out"
+          Remove-Item -Recurse -Force "$d\settings\*" -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force "$d\cache", "$d\temp", "$d\logs" -ErrorAction SilentlyContinue
+
+      - name: Checksums and zip (UTF-8 names)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, os, zipfile, pathlib
+          d = pathlib.Path("dist/ПриложенияКИску")
+          lines = []
+          for name in ("ПриложенияКИску.exe", "ПриложенияКИску-консоль.exe"):
+              h = hashlib.sha256((d / name).read_bytes()).hexdigest().upper()
+              lines.append(f"SHA-256  {h}  {name}")
+          (d / "CHECKSUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          out = pathlib.Path("dist/PrilozheniyaKIsku-windows-x64.zip")
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+              for p in sorted(d.rglob("*")):
+                  if p.is_file():
+                      z.write(p, p.relative_to(d.parent).as_posix())
+          print(out, out.stat().st_size // 1048576, "MB")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrilozheniyaKIsku-windows-x64
+          path: dist/PrilozheniyaKIsku-windows-x64.zip
+
+      - name: Publish release "windows-latest"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: Приложения к иску — Windows (последняя сборка)
+          prerelease: false
+          make_latest: true
+          files: |
+            dist/PrilozheniyaKIsku-windows-x64.zip
+            dist/ПриложенияКИску/CHECKSUMS.txt

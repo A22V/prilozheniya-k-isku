@@ -1,0 +1,23 @@
+# Чек-лист обязательных приложений к исковому заявлению (на основе ст. 149 ГПК РК).
+# Программа не содержит текстов законов: юрист актуализирует этот список сам.
+# Поля пункта: name — что проверяется; types — виды документов (config/doctypes.yaml); keywords — слова в названии;
+# optional — нужен не всегда (показывается как «проверьте, требуется ли»).
+title: Исковое заявление
+items:
+  - name: Документ об оплате государственной пошлины
+    types: [gosposhlina, kvitanciya]
+    keywords: [пошлин]
+  - name: Доверенность представителя
+    types: [doverennost]
+  - name: Документы о соблюдении досудебного порядка
+    types: [pretenziya, trebovanie, pochta]
+    optional: true
+  - name: Расчёт взыскиваемой суммы
+    types: [raschet]
+  - name: Учредительные документы истца
+    types: [ustav]
+  - name: Справка о государственной регистрации юридического лица
+    types: [spravka_reg, svidetelstvo]
+  - name: Согласие прокурора
+    types: [soglasie_prokurora]
+    optional: true
