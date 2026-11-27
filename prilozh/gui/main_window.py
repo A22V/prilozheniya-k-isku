@@ -562,6 +562,13 @@ class MainWindow(QMainWindow):
             self.project["parties"] = an.parties
         if not an.list_found and self.project["settings"].get("list_mode") == "existing":
             self.project["settings"]["list_mode"] = "compose"
+        for h, rec in new_files.items():
+            o = old_files.get(h)
+            if o and "never_user" in o:
+                rec["never"] = o["never_user"]
+                rec["never_user"] = o["never_user"]
+        from ..similarity import mark_main_copies
+        mark_main_copies(self.project, self.cache)
         matcher.match_all(self.project)
         if self.project["settings"].get("list_mode") == "compose" and not self.project.get("items"):
             from ..listing import compose_items
@@ -692,6 +699,7 @@ class MainWindow(QMainWindow):
             return
         self.push_undo()
         rec["never"] = value
+        rec["never_user"] = value
         if value:
             for d in self.project["registry"]:
                 d["files"] = [b for b in d.get("files", []) if b["target"].split("#")[0] != h]

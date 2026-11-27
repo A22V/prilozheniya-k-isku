@@ -215,10 +215,11 @@ class AnalysisPage(QWidget):
                 recog.append("от " + iso_to_ru(req["date"]))
             notes = "; ".join(w["text"] for w in ws)
             if len(r.get("paths", [])) > 1:
-                notes = (tr("точные дубликаты: ") + ", ".join(os.path.basename(p) for p in r["paths"]) + "; " + notes).strip("; ")
+                notes = (tr("одинаковые файлы ({0} шт.), в пакет пойдёт один: ").format(len(r["paths"])) +
+                         ", ".join(r.get("rels") or [os.path.basename(p) for p in r["paths"]]) + "; " + notes).strip("; ")
             if r.get("signed"):
                 notes = ("ЭЦП; " + notes).strip("; ")
-            if r.get("never"):
+            if r.get("never") and not r.get("main_copy"):
                 notes = (tr("«никогда не прикладывать»; ") + notes).strip("; ")
             lvl = "red" if any(w["level"] == "red" for w in ws) else "yellow" if any(w["level"] == "yellow" for w in ws) else ""
             rows.append((name, folder, KIND_NAMES.get(r.get("kind", ""), r.get("kind", "")), r.get("page_count", 0), r.get("size", 0),

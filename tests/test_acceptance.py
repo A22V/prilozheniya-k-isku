@@ -390,3 +390,39 @@ def test_deep_output_folder(case, tmp_path):
     res = build(proj, plan(proj))
     assert res["zips"] and not res["zips"][0]["errors"]
     assert lpp(res["zips"][0]["path"]).exists()
+
+
+def test_own_program_files_skipped(tmp_path):
+    from prilozh.indexer import scan_sources
+    src = tmp_path / "дело"
+    (src / "Иск_служебное" / "кэш").mkdir(parents=True)
+    (src / "Иск_служебное" / "кэш" / "a.txt").write_text("x", encoding="utf-8")
+    (src / "Старый пакет").mkdir()
+    (src / "Старый пакет" / "00_Опись_приложений.pdf").write_bytes(b"%PDF-1.4")
+    (src / "Старый пакет" / "1_Договор.pdf").write_bytes(b"%PDF-1.4")
+    (src / "Иск.приложения.json").write_text("{}", encoding="utf-8")
+    (src / "Договор.txt").write_text("Договор № 1", encoding="utf-8")
+    files, skipped = scan_sources([str(src)], None, None)
+    names = {f["name"] for f in files}
+    assert names == {"Договор.txt"}
+    reasons = " ".join(s["reason"] for s in skipped)
+    assert "проекта" in reasons and "служебная" in reasons and "пакет" in reasons
+
+
+def test_main_document_copy_marked():
+    from prilozh.similarity import mark_main_copies
+    body = " ".join(f"слово{i} истец требует взыскать сумму долга по договору займа номер {i}" for i in range(80))
+
+    class C:
+        def __init__(self, d):
+            self.d = d
+
+        def get(self, h):
+            return self.d.get(h)
+
+    proj = {"analysis": {"paras": [{"text": body}]},
+            "files": {"a": {"kind": "docx", "warnings": []}, "b": {"kind": "pdf", "warnings": []}}}
+    cache = C({"a": {"extract": {"pages": [{"text": body[:len(body) * 2 // 3]}]}},
+               "b": {"extract": {"pages": [{"text": " ".join(f"акт{i} сверки расчетов между сторонами" for i in range(100))}]}}})
+    found = mark_main_copies(proj, cache)
+    assert found == ["a"] and proj["files"]["a"]["never"] and not proj["files"]["b"].get("never")

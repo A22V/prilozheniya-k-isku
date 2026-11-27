@@ -6,7 +6,7 @@ import re
 
 from . import doctypes
 from .dates import find_dates
-from .refs import NUM_RE, extract
+from .refs import NPA_NUM_RE, NUM_RE, extract
 from .textnorm import norm_number, prepare_text
 
 OUT_NUM_RE = re.compile(r"(?:Исх|ИСХ|исх|Исходящ\w*|Шығ\w*|ШЫҒ\w*|Out)\.?\s*(?:№|N|No\.?)\s*(?P<num>[^\s,;]+(?:\s?/\s?[^\s,;]+)?)", re.UNICODE)
@@ -86,6 +86,8 @@ def file_requisites(res: dict, name: str = "", folder: str = "", parties: list[d
                 if re.search(r"(?:БИН|ИИН|ИИК|БИК|КБК|счет|сч\.|тел|кадастр)\w*\s*$", before, re.I):
                     continue
                 num = _clean_num(m.group("num"))
+                if num and NPA_NUM_RE.search(num):
+                    continue  # «№ 342-VI» — номер закона, а не документа
                 if num:
                     req["numbers"].append(num)
                     ds = find_dates(ln[m.end():])
@@ -236,9 +238,12 @@ def page_integrity(res: dict) -> list[dict]:
             reason = "страница заканчивается переносом слова, а следующая начинается не с продолжения"
         ca = [(int(m.group(1)), int(m.group(2) or 0)) for m in CLAUSE_RE.finditer(a)]
         cb = [(int(m.group(1)), int(m.group(2) or 0)) for m in CLAUSE_RE.finditer(b)]
+        # распознавание часто не видит номер пункта («6.» → «б.») — по сканам проверяем только явный разрыв в 2+ пункта
+        ocr_pages = pages[i].get("source") == "ocr" or pages[i + 1].get("source") == "ocr"
         if ca and cb:
             (ma, sa), (mb, sb) = ca[-1], cb[0]
-            if mb > ma + 1 or (mb == ma and sb > sa + 1 and sa > 0):
+            gap = 2 if ocr_pages else 1
+            if mb > ma + gap or (not ocr_pages and mb == ma and sb > sa + 1 and sa > 0):
                 reason = reason or f"нумерация пунктов прерывается: {ma}.{sa or ''} → {mb}.{sb or ''}"
         if reason:
             out.append({"code": "page_seam", "level": "yellow", "text": f"Возможно, пропущена страница между листами {i + 1} и {i + 2}: {reason}",

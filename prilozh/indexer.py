@@ -70,6 +70,9 @@ def scan_sources(sources: list[str], main_doc: str | None, output_dir: str | Non
         if not include_hidden and (low in SKIP_NAMES or low.startswith("~$") or low.startswith("._")):
             skipped.append({"path": ap, "reason": "служебный файл"})
             return
+        if low.endswith(".приложения.json") or low.endswith(".приложения.json.tmp"):
+            skipped.append({"path": ap, "reason": "файл проекта программы"})
+            return
         if skip_media and os.path.splitext(low)[1] in MEDIA_EXT:
             skipped.append({"path": ap, "reason": "видео/аудио исключены настройкой"})
             return
@@ -129,6 +132,12 @@ def scan_sources(sources: list[str], main_doc: str | None, output_dir: str | Non
                         if low in ("$recycle.bin", "system volume information", ".git", "__macosx"):
                             continue
                         if output_dir and is_inside(Path(full), Path(output_dir)):
+                            continue
+                        if low.endswith("_служебное") or low.endswith(".сборка"):
+                            skipped.append({"path": full, "reason": "служебная папка программы"})
+                            continue
+                        if any(os.path.exists(lp(os.path.join(full, n))) for n in ("00_Опись_приложений.pdf", "00_Опись_приложений.docx")):
+                            skipped.append({"path": full, "reason": "ранее собранный пакет приложений"})
                             continue
                         try:
                             a = e.stat(follow_symlinks=False)
@@ -386,6 +395,20 @@ def index_files(entries: list[dict], cache: Cache, mode: str = "fast", workers: 
     finally:
         if executor is not None:
             executor.shutdown(wait=False, cancel_futures=True)
+    # старые .doc: Word иногда не запускается из фоновых процессов — повторяем в основном
+    for h, rec in out.items():
+        if rec.get("kind") == "doc" and any(w.get("code") == "doc_unread" for w in rec.get("warnings", [])):
+            if cancel is not None and cancel.is_set():
+                break
+            emit(f"Word: {rec['name']}")
+            try:
+                res = extract.extract_file(Path(rec["paths"][0]), mode=mode, timeout=timeout)
+            except Exception:  # noqa: BLE001
+                continue
+            if any((pg.get("text") or "").strip() for pg in res.get("pages", [])):
+                cache.put(h, {"extract": res, "mode": mode})
+                s = summarize({"name": rec["name"], "path": rec["paths"][0]}, res, parties)
+                rec.update(s)
     group_photo_series(out)
     emit("Готово")
     return out

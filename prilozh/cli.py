@@ -91,6 +91,10 @@ def run(argv: list[str]) -> int:
                                     progress=lambda st, m: None, temp_root=P.service_dir_for(Path(proj["_path"])) / "распаковка")
         proj["skipped"] = skipped
         _print(f"  файлов: {len(proj['files'])}, пропущено: {len(skipped)}")
+        from .similarity import mark_main_copies
+        mc = mark_main_copies(proj, cache)
+        if mc:
+            _print(f"  копий/редакций основного документа: {len(mc)}")
         matcher.match_all(proj)
         if proj["settings"]["list_mode"] == "compose":
             from .listing import compose_items

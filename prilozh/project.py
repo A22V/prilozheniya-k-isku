@@ -191,7 +191,7 @@ def relink_files(project: dict, new_files: dict) -> dict:
     report = {"relinked": 0, "missing": [], "new": []}
     for h, rec in new_files.items():
         if h in old:
-            for k in ("never", "manual_pages", "do_not_modify", "order"):
+            for k in ("never", "never_user", "manual_pages", "do_not_modify", "order"):
                 if k in old[h]:
                     rec[k] = old[h][k]
             if old[h].get("paths") != rec.get("paths"):

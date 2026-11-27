@@ -133,7 +133,14 @@ def detect_title(head: str) -> DocType | None:
         return None
     cands.sort(key=lambda x: x[0])
     strong = [c for c in cands if c[0][0] == 0 and c[0][1] <= 12]
-    return (strong[0] if strong else cands[0])[1]
+    best = (strong[0] if strong else cands[0])[1]
+    # «ПОСТАНОВЛЕНИЕ», «РЕШЕНИЕ», «ОПРЕДЕЛЕНИЕ» в шапке суда — судебный акт, а не акт органа
+    if best.id in ("postanovlenie", "postanovlenie_akimata", "reshenie", "prikaz") and COURT_HEAD_RE.search("\n".join(lines[:14])):
+        return by_id("sud_akt")
+    return best
+
+
+COURT_HEAD_RE = re.compile(r"\bсуд\w*|\bСУД\w*|коллеги\w*|КОЛЛЕГИ\w*|\bСМЭС\b|\bСМАС\b|\bСМАП\b|\bСМУС\b|ИМЕНЕМ\s+РЕСПУБЛИКИ|именем\s+Республики|\bсот\w*|\bСОТ\w*|Дело\s*№|ДЕЛО\s*№|Іс\s*№")
 
 
 def name_with_number_hint(type_id: str) -> str:

@@ -231,6 +231,9 @@ def extract_file(path: Path, mode: str = "fast", passwords: list[str] | None = N
     except PermissionError:
         res["warnings"].append(_w("locked", "red", "Файл открыт другой программой или нет прав на чтение. Закройте его и нажмите «Повторить»"))
         res["error"] = "locked"
+    except (FileNotFoundError, NotADirectoryError) as e:
+        res["warnings"].append(_w("io", "red", f"Не удалось распаковать или прочитать: слишком длинный путь или недоступная папка ({type(e).__name__})"))
+        res["error"] = str(e)[:300]
     except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, EOFError) as e:
         res["warnings"].append(_w("corrupt", "red", f"Файл повреждён или не читается ({type(e).__name__})"))
         res["error"] = str(e)[:300]
@@ -622,7 +625,9 @@ def _ms_office_convert(src: Path, target_ext: str, out_dir: Path) -> Path | None
             finally:
                 app.Quit()
         return out if out.exists() else None
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        import logging
+        logging.getLogger("prilozh").warning("Конвертация через MS Office не удалась (%s): %s", src.name, e)
         return None
     finally:
         pythoncom.CoUninitialize()
@@ -737,7 +742,7 @@ def _eml(path: Path, res: dict, temp_root: Path | None) -> None:
     for att in msg.iter_attachments():
         fn = _safe_name(att.get_filename() or "вложение")
         if out_dir is None:
-            out_dir = (temp_root or new_temp("eml")) / ("письмо_" + _safe_name(path.stem)[:40])
+            out_dir = Path(lp((temp_root or new_temp("eml")) / ("письмо_" + _safe_name(path.stem)[:40]), 10 ** 6))
             out_dir.mkdir(parents=True, exist_ok=True)
         target = _unique(out_dir / fn)
         target.write_bytes(att.get_payload(decode=True) or b"")
@@ -768,7 +773,7 @@ def _msg(path: Path, res: dict, temp_root: Path | None) -> None:
         if not isinstance(data, (bytes, bytearray)):
             continue
         if out_dir is None:
-            out_dir = (temp_root or new_temp("msg")) / ("письмо_" + _safe_name(path.stem)[:40])
+            out_dir = Path(lp((temp_root or new_temp("msg")) / ("письмо_" + _safe_name(path.stem)[:40]), 10 ** 6))
             out_dir.mkdir(parents=True, exist_ok=True)
         target = _unique(out_dir / fn)
         target.write_bytes(data)
@@ -794,7 +799,7 @@ MAX_RATIO = 200
 
 def _archive(path: Path, res: dict, kind: str, passwords: list[str], temp_root: Path | None) -> None:
     """Распаковка архива с защитой от «..», абсолютных путей и архивных бомб."""
-    out_dir = (temp_root or new_temp("arc")) / ("архив_" + _safe_name(path.stem)[:40])
+    out_dir = Path(lp((temp_root or new_temp("arc")) / ("архив_" + _safe_name(path.stem)[:40]), 10 ** 6))
     out_dir.mkdir(parents=True, exist_ok=True)
     total = 0
     names = []
