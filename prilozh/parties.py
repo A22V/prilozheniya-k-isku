@@ -29,7 +29,7 @@ CONTRACT_ROLES = ["заемщик", "заёмщик", "займодатель", 
 HEADER_ROLE_RE = re.compile(
     r"^\s*(Истец|Истцы|Ответчик|Ответчики|Третье\s+лицо|Третьи\s+лица|Заявитель|Взыскатель|Должник|Кредитор|"
     r"Апеллянт|Податель\s+жалобы|Прокурор|Талапкер|Жауапкер|Представитель\s+\w+)"
-    r"(?:\s*\([^)]{0,60}\))?\s*[:：\-–—]?\s*(?P<rest>.*)$", re.IGNORECASE)
+    r"(?:\s*\([^)]{0,60}\))?\s*[:：\-–—]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
 ORG_RE = re.compile(r"(?:ТОО|АО|ИП|ГУ|РГП|ГКП|КГП|ЧУ|ОЮЛ|ПК|ОО|ЖШС|АҚ|LLP|JSC|LLC|Филиал\s+\w+)\s*[«\"“]([^»\"”]{2,80})[»\"”]", re.IGNORECASE)
 QUOTED_RE = re.compile(r"[«\"“]([^»\"”]{2,80})[»\"”]")
 
@@ -79,13 +79,19 @@ def parties_from_header(paras: list[str], limit: int = 40) -> list[dict]:
 
 
 def _add_party(out: list[dict], role: str, text: str) -> None:
+    text = text.replace("\n", " ") if text.count("«") > text.split("\n")[0].count("»") else text
     name = re.split(r",\s*(?:БИН|ИИН|БСН|ЖСН|адрес|юр|г\.|место|тел|e-?mail|в лице)|\s+БИН|\s+ИИН|\n", text, maxsplit=1, flags=re.I)[0].strip(" ,;")
     if not name:
         return
+    if name.count("«") > name.count("»"):
+        name += "»" * (name.count("«") - name.count("»"))
     syn = []
-    m = ORG_RE.search(name) or QUOTED_RE.search(name)
+    m = re.search(r"«((?:[^«»]|«[^«»]*»)+)»", name)
     if m:
         syn.append(m.group(1).strip())
+        inner = re.search(r"«([^«»]{3,60})»", m.group(1))
+        if inner:
+            syn.append(inner.group(1).strip())
     bin_m = re.search(r"(?:БИН|ИИН|БСН|ЖСН)\s*[:№]?\s*(\d{12})", text)
     party = {"role": role, "name": name[:150], "synonyms": syn, "bin": bin_m.group(1) if bin_m else ""}
     for p in out:

@@ -22,7 +22,9 @@ from .common import (apply_theme, ask, friendly_error, info, save_ui_settings, s
 
 log = logging.getLogger("prilozh")
 
-STEPS = ["1. Источники", "2. Анализ", "3. Реестр и хронология", "4. Сопоставление", "5. Перечень и пакет", "6. Проверка и сборка"]
+STEPS = ["1. Источники", "2. Анализ", "3. Реестр", "4. Сопоставление", "5. Перечень", "6. Сборка"]
+STEP_TIPS = ["Основной документ, папки материалов, выходная папка", "Чтение и распознавание файлов", "Реестр документов и хронология",
+             "Сопоставление документов и файлов", "Перечень приложений и настройки пакета", "Проверка предупреждений и сборка пакета"]
 UNDO_KEYS = ("registry", "items", "rejected_pairs", "never_attach", "accepted_warnings", "parties", "related_hints")
 
 
@@ -67,8 +69,15 @@ class MainWindow(QMainWindow):
         bl.addStretch(1)
         self.lbl_project = QLabel("")
         self.lbl_project.setObjectName("hint")
-        bl.addWidget(self.lbl_project)
+        self.lbl_project.hide()
+        new_btn = QToolButton()
+        new_btn.setObjectName("newproj")
+        new_btn.setText("＋ " + tr("Новый проект"))
+        new_btn.setToolTip(tr("Очистить всё и начать заново (текущий проект можно сохранить)"))
+        new_btn.clicked.connect(self.new_project)
+        bl.addWidget(new_btn)
         menu_btn = QToolButton()
+        menu_btn.setObjectName("menu")
         menu_btn.setText("☰ " + tr("Меню"))
         menu_btn.setPopupMode(QToolButton.InstantPopup)
         menu_btn.setMenu(self._build_menu())
@@ -190,10 +199,13 @@ class MainWindow(QMainWindow):
     def refresh_badges(self) -> None:
         counts = self.badge_counts()
         for b, s, c in zip(self.step_buttons, STEPS, counts):
-            b.setText(tr(s) + (f"  ({c})" if c else ""))
+            b.setText(tr(s) + (f"  ● {c}" if c else ""))
+            tip = tr(STEP_TIPS[STEPS.index(s)])
+            b.setToolTip(tip + ("\n" + tr("Требует решения: ") + str(c) if c else ""))
         name = self.project.get("name") or ""
         path = self.project.get("_path") or ""
-        self.lbl_project.setText(f"{name}{' •' if self.dirty else ''}")
+        short = name if len(name) <= 40 else name[:38] + "…"
+        self.lbl_project.setText(f"{short}{' •' if self.dirty else ''}")
         self.lbl_project.setToolTip(path)
         self.setWindowTitle(f"{name} — {APP_NAME}" if name else APP_NAME)
 
@@ -230,6 +242,13 @@ class MainWindow(QMainWindow):
         return self.cache
 
     def new_project(self) -> None:
+        if self.analysis_running:
+            warn(self, "Идёт обработка", "Дождитесь окончания анализа или нажмите «Отмена» на шаге 2.")
+            return
+        if not self.dirty and (self.project.get("main_doc") or self.project.get("sources")):
+            if ask(self, "Начать заново", "Очистить окно и начать новый проект?\nТекущий проект сохранён и его можно открыть через Меню → «Недавние проекты».",
+                   ("Начать заново", "Отмена"), default=1) != 0:
+                return
         if not self.confirm_discard():
             return
         self.project = P.new_project()
@@ -756,12 +775,12 @@ class MainWindow(QMainWindow):
         s = ui_settings()
         s["theme"] = theme
         save_ui_settings(s)
-        apply_theme(self.app, theme, s.get("font_size", 10))
+        apply_theme(self.app, theme, s.get("font_size", 11))
         self.refresh_all()
 
     def font_step(self, d: int) -> None:
         s = ui_settings()
-        s["font_size"] = max(8, min(18, s.get("font_size", 10) + d))
+        s["font_size"] = max(8, min(18, s.get("font_size", 11) + d))
         save_ui_settings(s)
         apply_theme(self.app, s.get("theme", "light"), s["font_size"])
 

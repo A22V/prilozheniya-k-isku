@@ -37,7 +37,7 @@ def main(argv=None) -> int:
         app.setWindowIcon(QIcon(str(icon)))
     s = ui_settings()
     load_locale(s.get("lang", "ru"))
-    apply_theme(app, s.get("theme", "light"), s.get("font_size", 10))
+    apply_theme(app, s.get("theme", "light"), s.get("font_size", 11))
     sys.excepthook = _excepthook
     w = MainWindow(app)
     w.show()

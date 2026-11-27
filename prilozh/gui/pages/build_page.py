@@ -58,7 +58,8 @@ class BuildPage(QWidget):
         ll = QVBoxLayout(low)
         ll.setContentsMargins(0, 0, 0, 0)
         br = QHBoxLayout()
-        self.btn_build = button("Собрать пакет", "Создать папки, файлы, опись, отчёт и архив в выходной папке", self.build, primary=True)
+        self.btn_build = button("▶  Собрать пакет", "Создать папки, файлы, опись, отчёт и архив в выходной папке", self.build)
+        self.btn_build.setObjectName("go")
         self.btn_cancel = button("Отмена", "", self.cancel, danger=True)
         self.btn_cancel.setEnabled(False)
         br.addWidget(self.btn_build)
@@ -76,10 +77,12 @@ class BuildPage(QWidget):
         self.btn_report = button("Открыть отчёт проверки", "", lambda: self.result and open_path(Path(self.result["dir"]) / "_Отчёт_проверки.pdf"))
         self.btn_zip = button("Показать архив", "", lambda: self.result and open_path(self.result["zips"][0]["path"], select=True))
         self.btn_copy = button("Скопировать текст перечня", "", self.copy_list)
+        self.btn_new = button("＋ Новый проект", "Начать следующее дело с чистого окна", self.mw.new_project)
         for b in (self.btn_folder, self.btn_opis, self.btn_report, self.btn_zip, self.btn_copy):
             b.setEnabled(False)
             ar.addWidget(b)
         ar.addStretch(1)
+        ar.addWidget(self.btn_new)
         ll.addLayout(ar)
         vh = QHBoxLayout()
         vh.addWidget(QLabel("<b>" + tr("Версии пакета") + "</b>"))
@@ -141,10 +144,19 @@ class BuildPage(QWidget):
             self.tbl.setItem(i, 3, c)
         self.tbl.resizeRowsToContents()
         self._loading = False
-        reds = sum(1 for w in self.warnings if w["level"] == "red" and not w["accepted"])
-        yel = sum(1 for w in self.warnings if w["level"] == "yellow" and not w["accepted"])
+        self.update_summary()
+
+    def update_summary(self) -> None:
+        acc = set(self.mw.project.get("accepted_warnings", []))
+        reds = sum(1 for w in self.warnings if w["level"] == "red" and w["key"] not in acc)
+        yel = sum(1 for w in self.warnings if w["level"] == "yellow" and w["key"] not in acc)
         inf = sum(1 for w in self.warnings if w["level"] == "info")
-        self.lbl_sum.setText(f"! {tr('Проблемы')}: {reds}    ? {tr('Проверить')}: {yel}    i {tr('Информация')}: {inf}")
+        self.lbl_sum.setTextFormat(Qt.RichText)
+        self.lbl_sum.setText(
+            f"<span style='background:#c62828;color:#fff;padding:3px 8px'>&nbsp;! {tr('Проблемы')}: {reds}&nbsp;</span>&nbsp;&nbsp;"
+            f"<span style='background:#f2b705;color:#1a1a1a;padding:3px 8px'>&nbsp;? {tr('Проверить')}: {yel}&nbsp;</span>&nbsp;&nbsp;"
+            f"<span style='background:#1f4fb5;color:#fff;padding:3px 8px'>&nbsp;i {tr('Информация')}: {inf}&nbsp;</span>"
+            + ("&nbsp;&nbsp;<b style='color:#0b6b2c'>✓ " + tr("Можно собирать") + "</b>" if reds == 0 else ""))
 
     def on_accept_changed(self, item) -> None:
         if self._loading or item.column() != 3:
@@ -160,8 +172,7 @@ class BuildPage(QWidget):
         self.mw.project["accepted_warnings"] = sorted(acc)
         w["accepted"] = w["key"] in acc
         self.mw.mark_dirty()
-        reds = sum(1 for x in self.warnings if x["level"] == "red" and not (x["key"] in acc))
-        self.lbl_sum.setText(self.lbl_sum.text().split("    ")[0].split(":")[0] + f": {reds}    " + "    ".join(self.lbl_sum.text().split("    ")[1:]))
+        self.update_summary()
 
     def goto(self, index) -> None:
         w = self.tbl.item(index.row(), 0).data(Qt.UserRole)
