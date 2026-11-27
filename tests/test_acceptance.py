@@ -354,3 +354,39 @@ def test_compression_keeps_readability(tmp_path, case):
     src = case / "Материалы" / "Договоры и ДС" / "Подряд ДГП 07-03.pdf"
     info = compress_pdf(src, tmp_path / "c.pdf", "strong")
     assert (tmp_path / "c.pdf").exists() and info["after"] <= info["before"]
+
+
+def test_deep_output_folder(case, tmp_path):
+    """Выходная папка с путём > 200 символов: кэш, проект, пакет и архив создаются (префикс \\\\?\\ на Windows)."""
+    from prilozh import matcher
+    from prilozh import project as P
+    from prilozh.analyzer import analyze
+    from prilozh.docreader import read_main_document
+    from prilozh.indexer import Cache, index_files, scan_sources
+    from prilozh.packager import build, plan
+    from prilozh.paths import lpp
+    deep = tmp_path
+    for part in ("ТОО Казсбытгрупп заявление по вновь открывшимся обстоятельствам!!!",
+                 "ТОО Казсбытгрупп заявление по вновь открывшимся обстоятельствам!!!",
+                 "Отзыв и заседание суда!!!", "Выходная папка для приложения"):
+        deep = deep / part
+    lpp(deep).mkdir(parents=True)
+    assert len(str(deep)) > 200
+    proj = P.new_project("Возражение в СМЭС_13.11.2026")
+    proj["main_doc"] = {"path": str(case / "Иск.docx")}
+    proj["sources"] = [str(case / "Материалы" / "Платежи")]
+    proj["output_dir"] = str(deep)
+    proj["_path"] = str(P.default_project_path(proj))
+    an = analyze(read_main_document(proj["main_doc"]["path"]))
+    P.merge_analysis(proj, an)
+    proj["parties"] = an.parties
+    files, _ = scan_sources(proj["sources"], proj["main_doc"]["path"], str(deep))
+    cache = Cache(P.cache_dir_for(Path(proj["_path"])))
+    proj["files"] = index_files(files, cache, parties=proj["parties"], workers=1,
+                                temp_root=P.service_dir_for(Path(proj["_path"])) / "распаковка")
+    matcher.match_all(proj)
+    P.save(proj)
+    P.save(proj)
+    res = build(proj, plan(proj))
+    assert res["zips"] and not res["zips"][0]["errors"]
+    assert lpp(res["zips"][0]["path"]).exists()

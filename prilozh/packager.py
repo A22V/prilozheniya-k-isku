@@ -18,7 +18,7 @@ from .dates import iso_to_ru
 from .indexer import full_sha256
 from .listing import ensure_short_names, sanitize_component
 from .naming import doc_values, fit_length, pad, render, unique
-from .paths import lp, new_temp
+from .paths import disp, lp, lpp, new_temp
 
 MAX_NAME = 100
 MAX_PATH = 240
@@ -288,9 +288,9 @@ def _check_cancel(cancel: threading.Event | None):
 def build(project: dict, pl: dict, progress=None, cancel: threading.Event | None = None, overwrite: str = "version") -> dict:
     """Собрать пакет по плану. overwrite: version | overwrite."""
     st = project["settings"]
-    out_dir = Path(project["output_dir"])
-    if not out_dir:
+    if not project.get("output_dir"):
         raise BuildError("Не выбрана выходная папка")
+    out_dir = lpp(project["output_dir"], 160)
     for s in project.get("sources", []):
         from .paths import is_inside
         if is_inside(out_dir, Path(s)):
@@ -413,7 +413,7 @@ def build(project: dict, pl: dict, progress=None, cancel: threading.Event | None
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     rec = {"n": len(project.get("builds", [])) + 1, "time": dt.datetime.now().replace(microsecond=0).isoformat(sep=" "),
-           "dir": str(final), "zips": [str(z["path"]) for z in zips], "version": version,
+           "dir": disp(final), "zips": [disp(z["path"]) for z in zips], "version": version,
            "files": {p["rel"]: p["sha256"] for p in produced}, "log": log[:500]}
     project.setdefault("builds", []).append(rec)
     return {"dir": final, "zips": zips, "produced": produced, "log": log, "record": rec}

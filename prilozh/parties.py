@@ -29,7 +29,7 @@ CONTRACT_ROLES = ["заемщик", "заёмщик", "займодатель", 
 HEADER_ROLE_RE = re.compile(
     r"^\s*(Истец|Истцы|Ответчик|Ответчики|Третье\s+лицо|Третьи\s+лица|Заявитель|Взыскатель|Должник|Кредитор|"
     r"Апеллянт|Податель\s+жалобы|Прокурор|Талапкер|Жауапкер|Представитель\s+\w+)"
-    r"(?:\s*\([^)]{0,60}\))?\s*[:：\-–—]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
+    r"(?:\s*\([^)]{0,160}\))?\s*[:：\-–—]?\s*(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
 ORG_RE = re.compile(r"(?:ТОО|АО|ИП|ГУ|РГП|ГКП|КГП|ЧУ|ОЮЛ|ПК|ОО|ЖШС|АҚ|LLP|JSC|LLC|Филиал\s+\w+)\s*[«\"“]([^»\"”]{2,80})[»\"”]", re.IGNORECASE)
 QUOTED_RE = re.compile(r"[«\"“]([^»\"”]{2,80})[»\"”]")
 
@@ -80,6 +80,7 @@ def parties_from_header(paras: list[str], limit: int = 40) -> list[dict]:
 
 def _add_party(out: list[dict], role: str, text: str) -> None:
     text = text.replace("\n", " ") if text.count("«") > text.split("\n")[0].count("»") else text
+    text = re.sub(r"^\s*\([^)]*\)\s*[:：\-–—]?\s*", "", text)
     name = re.split(r",\s*(?:БИН|ИИН|БСН|ЖСН|адрес|юр|г\.|место|тел|e-?mail|в лице)|\s+БИН|\s+ИИН|\n", text, maxsplit=1, flags=re.I)[0].strip(" ,;")
     if not name:
         return

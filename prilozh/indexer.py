@@ -174,7 +174,8 @@ def full_sha256(path: str) -> str:
 
 class Cache:
     def __init__(self, root: Path):
-        self.root = Path(root)
+        from .paths import lpp
+        self.root = lpp(root, 120)
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _p(self, h: str) -> Path:
@@ -255,6 +256,9 @@ def index_files(entries: list[dict], cache: Cache, mode: str = "fast", workers: 
                 temp_root: Path | None = None, existing: dict | None = None, check_signatures: bool = False) -> dict:
     """Индексация: возвращает {hash: запись файла}. Дубликаты по хэшу сводятся в одну запись с несколькими путями."""
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
+    if temp_root is not None:
+        from .paths import lpp
+        temp_root = lpp(temp_root, 150)
     out: dict[str, dict] = {}
     path_to_hash: dict[str, str] = {}
     if existing:

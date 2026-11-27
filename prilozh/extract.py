@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -527,7 +528,40 @@ def find_soffice() -> str | None:
 
 
 def office_convert(src: Path, target_ext: str, out_dir: Path) -> Path | None:
-    """Конвертация через MS Office (COM) или LibreOffice. target_ext: 'pdf' | 'docx'."""
+    """Конвертация через MS Office (COM) или LibreOffice. target_ext: 'pdf' | 'docx'.
+    Word и LibreOffice не работают с длинными путями — конвертируется копия во временной папке с коротким путём."""
+    out_dir = Path(out_dir)
+    Path(lp(out_dir, 60)).mkdir(parents=True, exist_ok=True)
+    short = Path(tempfile.mkdtemp(prefix="cv_", dir=_short_temp_root()))
+    try:
+        tmp_src = short / ("in" + Path(src).suffix.lower())
+        shutil.copyfile(lp(src), tmp_src)
+        res = _office_convert_short(tmp_src, target_ext, short / "out")
+        if not res:
+            return None
+        final = Path(lp(out_dir / (Path(src).stem[:60] + "." + target_ext)))
+        shutil.copyfile(res, final)
+        return final
+    except OSError:
+        return None
+    finally:
+        shutil.rmtree(short, ignore_errors=True)
+
+
+def _short_temp_root() -> str:
+    """Временная папка с коротким путём без особенностей (для Word/LibreOffice)."""
+    for base in (os.environ.get("TEMP"), os.environ.get("TMP"), os.environ.get("PROGRAMDATA"), tempfile.gettempdir()):
+        if base and len(base) < 120:
+            try:
+                d = Path(base) / "PrilozhConv"
+                d.mkdir(parents=True, exist_ok=True)
+                return str(d)
+            except OSError:
+                continue
+    return tempfile.gettempdir()
+
+
+def _office_convert_short(src: Path, target_ext: str, out_dir: Path) -> Path | None:
     out_dir.mkdir(parents=True, exist_ok=True)
     src = Path(src)
     if IS_WIN:

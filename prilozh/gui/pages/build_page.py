@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QLis
 
 from ... import listing, packager
 from ... import project as P
+from ...paths import disp
 from ..common import ask, big, button, hint, info, open_path, status_colors, status_icon, tr, warn
 from ..workers import FuncWorker
 
@@ -72,10 +73,10 @@ class BuildPage(QWidget):
         self.lbl_status.setWordWrap(True)
         ll.addWidget(self.lbl_status)
         ar = QHBoxLayout()
-        self.btn_folder = button("Открыть папку", "", lambda: self.result and open_path(self.result["dir"]))
-        self.btn_opis = button("Открыть опись", "", lambda: self.result and open_path(Path(self.result["dir"]) / "00_Опись_приложений.pdf"))
-        self.btn_report = button("Открыть отчёт проверки", "", lambda: self.result and open_path(Path(self.result["dir"]) / "_Отчёт_проверки.pdf"))
-        self.btn_zip = button("Показать архив", "", lambda: self.result and open_path(self.result["zips"][0]["path"], select=True))
+        self.btn_folder = button("Открыть папку", "", lambda: self.result and open_path(disp(self.result["dir"])))
+        self.btn_opis = button("Открыть опись", "", lambda: self.result and open_path(disp(Path(self.result["dir"]) / "00_Опись_приложений.pdf")))
+        self.btn_report = button("Открыть отчёт проверки", "", lambda: self.result and open_path(disp(Path(self.result["dir"]) / "_Отчёт_проверки.pdf")))
+        self.btn_zip = button("Показать архив", "", lambda: self.result and open_path(disp(self.result["zips"][0]["path"]), select=True))
         self.btn_copy = button("Скопировать текст перечня", "", self.copy_list)
         self.btn_new = button("＋ Новый проект", "Начать следующее дело с чистого окна", self.mw.new_project)
         for b in (self.btn_folder, self.btn_opis, self.btn_report, self.btn_zip, self.btn_copy):
@@ -254,11 +255,11 @@ class BuildPage(QWidget):
         for b in (self.btn_folder, self.btn_opis, self.btn_report, self.btn_zip, self.btn_copy):
             b.setEnabled(True)
         zs = res["zips"]
-        txt = tr("Пакет собран: ") + str(res["dir"]) + "\n" + "\n".join(
+        txt = tr("Пакет собран: ") + disp(res["dir"]) + "\n" + "\n".join(
             f"{Path(z['path']).name} — {z['size'] / 1048576:.2f} МБ, {tr('файлов')} {z['files']}, {tr('контрольная распаковка: успешно')}" +
             (tr(" — БОЛЬШЕ ЛИМИТА") if z["over_limit"] else "") for z in zs)
         self.lbl_status.setText(txt)
-        P.log_decision(self.mw.project, "Пакет собран", str(res["dir"]))
+        P.log_decision(self.mw.project, "Пакет собран", disp(res["dir"]))
         self.mw.mark_dirty()
         self.mw.autosave()
         self.refresh()

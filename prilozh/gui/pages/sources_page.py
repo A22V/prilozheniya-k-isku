@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QFile
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...parties import parties_from_header
-from ...paths import is_inside
+from ...paths import is_inside, long_name
 from ..common import big, button, hint, tr, warn
 
 DOC_KINDS = ["иск", "отзыв", "возражение", "апелляционная жалоба", "кассационная жалоба", "заявление", "ходатайство",
@@ -236,6 +236,7 @@ class SourcesPage(QWidget):
         self.set_main(p)
 
     def set_main(self, p: str) -> None:
+        p = long_name(os.path.abspath(p))
         self.mw.push_undo()
         self.mw.project["main_doc"] = {"path": os.path.abspath(p)}
         if not self.mw.project.get("name") or self.mw.project["name"] == "Новый проект":
@@ -258,7 +259,7 @@ class SourcesPage(QWidget):
         self.mw.push_undo()
         p = self.mw.project
         for x in paths:
-            x = os.path.abspath(x)
+            x = long_name(os.path.abspath(x))
             if os.path.isdir(x):
                 if x not in p["sources"]:
                     p["sources"].append(x)
@@ -293,6 +294,16 @@ class SourcesPage(QWidget):
         d = QFileDialog.getExistingDirectory(self, tr("Выходная папка"))
         if not d:
             return
+        d = long_name(os.path.abspath(d))
+        if len(d) > 110:
+            from ..common import ask
+            r = ask(self, "Слишком длинный путь",
+                    tr("Путь к выходной папке очень длинный ({0} символов).\n\nВнутри неё будут папки и файлы пакета, а Windows, проводник и "
+                       "Судебный кабинет плохо работают с путями длиннее 260 символов — имена файлов придётся сильно сокращать.\n\n"
+                       "Лучше выбрать короткую папку, например C:\\Приложения или папку на рабочем столе.").format(len(d)),
+                    ("Выбрать другую папку", "Всё равно использовать эту"))
+            if r == 0:
+                return self.pick_output()
         for s in self.mw.project.get("sources", []):
             if is_inside(Path(d), Path(s)) or os.path.abspath(d) == os.path.abspath(s):
                 warn(self, "Выходная папка", "Выходная папка не может совпадать с папкой материалов или находиться внутри неё — иначе пакет попадёт в следующее сканирование.")

@@ -54,12 +54,12 @@ def data_root() -> Path:
         _DATA_ROOT = Path(override)
         _DATA_ROOT.mkdir(parents=True, exist_ok=True)
         return _DATA_ROOT
-    root = app_root()
+    root = lpp(app_root(), 120)
     if _writable(root / "settings"):
         _DATA_ROOT = root
     else:
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
-        _DATA_ROOT = Path(base) / APP_DIR_NAME
+        _DATA_ROOT = lpp(Path(base) / APP_DIR_NAME, 120)
         _DATA_ROOT.mkdir(parents=True, exist_ok=True)
         DATA_ROOT_WARNING = (
             "Папка программы доступна только для чтения. Настройки и временные файлы "
@@ -96,19 +96,49 @@ def logs_dir() -> Path:
     return d
 
 
-def lp(path: str | os.PathLike) -> str:
-    """Путь для открытия файла: на Windows длинные пути получают префикс \\\\?\\."""
+def lp(path: str | os.PathLike, reserve: int = 0) -> str:
+    """Путь для работы с файлом: на Windows длинные пути получают префикс \\\\?\\.
+    reserve — сколько символов ещё добавится к пути (для папок, внутри которых будут создаваться файлы)."""
     s = os.fspath(path)
     if not IS_WIN:
         return s
     if s.startswith("\\\\?\\"):
         return s
     s = os.path.abspath(s)
-    if len(s) < 240:
+    if len(s) + reserve < 240:
         return s
     if s.startswith("\\\\"):
         return "\\\\?\\UNC\\" + s[2:]
     return "\\\\?\\" + s
+
+
+def lpp(path: str | os.PathLike, reserve: int = 0) -> Path:
+    return Path(lp(path, reserve))
+
+
+def disp(path: str | os.PathLike) -> str:
+    """Путь для показа пользователю и для проводника — без служебного префикса \\\\?\\."""
+    s = os.fspath(path)
+    if s.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + s[8:]
+    if s.startswith("\\\\?\\"):
+        return s[4:]
+    return s
+
+
+def long_name(path: str) -> str:
+    """Полное имя вместо короткого 8.3 («BAE2~1» → «Александр СПК»), как его видит пользователь."""
+    if not IS_WIN or "~" not in path:
+        return path
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(32768)
+        n = ctypes.windll.kernel32.GetLongPathNameW(lp(path), buf, 32768)
+        if n:
+            return disp(buf.value)
+    except Exception:  # noqa: BLE001
+        pass
+    return path
 
 
 def is_inside(child: Path, parent: Path) -> bool:

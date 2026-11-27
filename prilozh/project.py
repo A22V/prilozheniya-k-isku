@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 
 from . import PROJECT_SUFFIX, VERSION
-from .paths import lp
+from .paths import lp, lpp
 
 BACKUPS = 10
 
@@ -99,7 +99,7 @@ def _rel(p: str, base: Path) -> str:
 def save(project: dict, path: Path | None = None) -> Path:
     """Атомарная запись: временный файл → os.replace; последние 10 версий — в папке резервных копий."""
     path = Path(path or project.get("_path") or default_project_path(project))
-    path.parent.mkdir(parents=True, exist_ok=True)
+    lpp(path.parent, 60).mkdir(parents=True, exist_ok=True)
     project["_path"] = str(path)
     project["modified"] = now()
     base = path.parent
@@ -122,8 +122,8 @@ def save(project: dict, path: Path | None = None) -> Path:
         f.write(text)
         f.flush()
         os.fsync(f.fileno())
-    if path.exists():
-        bdir = service_dir_for(path) / "резервные_копии"
+    if lpp(path).exists():
+        bdir = lpp(service_dir_for(path) / "резервные_копии", 60)
         bdir.mkdir(parents=True, exist_ok=True)
         stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
         try:
@@ -313,4 +313,4 @@ def _doc_key(d: dict) -> tuple:
 
 
 def delete_service_data(path: Path) -> None:
-    shutil.rmtree(service_dir_for(Path(path)), ignore_errors=True)
+    shutil.rmtree(lpp(service_dir_for(Path(path))), ignore_errors=True)
