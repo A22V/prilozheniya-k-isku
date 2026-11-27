@@ -281,6 +281,8 @@ class MainWindow(QMainWindow):
             warn(self, "Проект не открыт", friendly_error(e))
             return
         self.project = proj
+        if os.path.normcase(os.path.dirname(str(path))) != os.path.normcase(os.path.abspath(proj.get("output_dir") or "")):
+            proj["_path_custom"] = True
         self.cache = None
         self.ensure_cache()
         self.undo_stack.clear()
@@ -322,6 +324,7 @@ class MainWindow(QMainWindow):
         if not p.endswith(PROJECT_SUFFIX):
             p = p.removesuffix(".json") + PROJECT_SUFFIX
         self.project["_path"] = p
+        self.project["_path_custom"] = True
         self.cache = None
         self.ensure_cache()
         return self.save_project()
@@ -477,8 +480,11 @@ class MainWindow(QMainWindow):
             return
         if self.analysis_running:
             return
-        if not self.project.get("_path"):
+        if not self.project.get("_path") or (not self.project.get("_path_custom") and
+                                             os.path.normcase(os.path.dirname(self.project["_path"])) != os.path.normcase(os.path.abspath(self.project["output_dir"]))):
+            # выходную папку сменили — проект, кэш и служебные файлы переезжают в новую
             self.project["_path"] = str(P.default_project_path(self.project))
+            self.cache = None
         self.ensure_cache()
         self.analysis_running = True
         self.pages[1].start()

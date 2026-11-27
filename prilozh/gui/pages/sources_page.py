@@ -310,9 +310,12 @@ class SourcesPage(QWidget):
                 return
         self.mw.push_undo()
         self.mw.project["output_dir"] = os.path.abspath(d)
-        if not self.mw.project.get("_path"):
-            from ... import project as P
+        from ... import project as P
+        old_path = self.mw.project.get("_path")
+        if not old_path or not self.mw.project.get("_path_custom"):
+            # проект и его служебные файлы — в новой выходной папке
             self.mw.project["_path"] = str(P.default_project_path(self.mw.project))
+        if not old_path or self.mw.project["_path"] != old_path:
             if os.path.exists(self.mw.project["_path"]):
                 from ..common import ask
                 if ask(self, "Проект уже есть", "В этой папке уже есть проект с таким названием. Открыть его?") == 0:
